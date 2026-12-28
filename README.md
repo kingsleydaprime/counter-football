@@ -12,6 +12,7 @@ The street game with bottle covers, paper posts and a paper ball. Two players, o
 ## How online works
 - The player who flicks works out the result and sends the flick and result together. Both screens replay it, then load the same result.
 - The room trusts that result, so a technical player could cheat. Fine for friends, not for ranked play.
+- A match has a 6-character code. Your friend opens the link or types the code under "Got a code from a friend?".
 - Your seat is remembered in your browser, so reopen the link in the same one. Matches are deleted after a week without a move.
 - No time limit online, so a bad network can't eat your time.
 

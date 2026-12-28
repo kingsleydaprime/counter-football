@@ -17,6 +17,10 @@ header,footer{display:flex;align-items:center;justify-content:center;gap:12px;pa
 header b{font-size:32px;line-height:1;min-width:52px;text-align:center;padding:6px 10px;border-radius:10px;color:#2b0d07}
 #s0{background:var(--red);color:#fff}#s1{background:var(--yellow)}
 #net{display:block;font-size:13px}#net:empty{display:none}
+#joinrow{margin-top:14px}#joinrow label{font-weight:600}#joinrow div{display:flex;gap:8px;margin-top:4px}
+#joinrow input{flex:1;font:20px Rubik,sans-serif;letter-spacing:2px;text-transform:uppercase;padding:8px 11px;border:2px solid #36130b;border-radius:10px;background:#fff;color:#36130b}
+#joinrow input::placeholder{color:#6d4a3c}#joinrow button{background:#146c6a;color:#fff}#joinrow p{color:#a3161d;font-weight:600;margin:6px 0 0}#joinrow p:empty{display:none}
+#code{display:block;font-size:40px;line-height:1.2;letter-spacing:6px;text-align:center;text-transform:uppercase;user-select:all;-webkit-user-select:all}
 #link{width:100%;font:16px Rubik,sans-serif;padding:11px;border:2px solid #36130b;border-radius:10px;background:#fff;color:#36130b;margin-bottom:8px}
 a.alt{display:grid;place-items:center;min-height:44px;border-radius:10px;text-decoration:none;font:17px "Lilita One",Rubik,sans-serif}
 [hidden]{display:none!important}
@@ -53,9 +57,10 @@ fieldset input:focus-visible+span{outline:3px solid #36130b;outline-offset:2px}
 <fieldset id="fn"><legend>Counters each, plus a keeper</legend></fieldset>
 <fieldset id="fsurf"><legend>Playing on</legend></fieldset>
 <p id="joke" role="status"></p>
-<button class="go" id="here">Play</button><button class="alt" id="online" value="online" hidden>Play online with a friend</button></form></div>
-<div class="over" id="wait" hidden><div class="card"><h2 id="wt">Send this link</h2><p id="wp" role="status">The match starts when your friend opens it.</p>
-<div id="share"><input id="link" readonly aria-label="Match link"><button class="go" id="copy">Copy link</button><a class="alt" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a></div>
+<button class="go" id="here">Play</button><button class="alt" id="online" value="online" hidden>Play online with a friend</button>
+<div id="joinrow" hidden><label for="jcode">Got a code from a friend?</label><div><input id="jcode" form="join" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Code"><button form="join">Join</button></div><p id="jerr" role="status"></p></div></form><form id="join"></form></div>
+<div class="over" id="wait" hidden><div class="card"><h2 id="wt">Invite your friend</h2><p id="wp" role="status">The match starts when your friend opens the link or types this code.</p>
+<div id="share"><b id="code" aria-label="Match code"></b><input id="link" readonly aria-label="Match link"><button class="go" id="copy">Copy link</button><a class="alt" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a></div>
 <button class="alt" id="cancel">Back to setup</button></div></div>
 <div class="over" id="end" hidden><div class="card"><h2 id="et"></h2><p id="ep"></p>
 <button class="go" id="again">Rematch</button><button class="alt" id="change">Change setup</button></div></div>
@@ -275,7 +280,7 @@ function drain(){
 function quitBy(s){$('quit').hidden=true;finish(`${NAMES[1-s]} wins`,`${NAMES[s]}’s mum called. That is a forfeit.`)}
 function onMsg(d){
   const o=online;
-  if(d.t==='gone'||d.t==='full')return deadEnd(d.t==='gone'?['This match is gone','The link is wrong, or nobody has played it for a week.']:['This match is full','Two people are already playing. If one of them is you, open the link in the browser you started in.']);
+  if(d.t==='gone'||d.t==='full')return deadEnd(d.t==='gone'?['This match is gone','The code or link is wrong, or nobody has played it for a week.']:['This match is full','Two people are already playing. If one of them is you, open the link in the browser you started in.']);
   if(d.t==='peer'){o.peer=d.on;return net()}
   if(d.t==='ok'){if(o.out?.n===d.n)o.out=null;return}
   if(d.t==='again')return void($('ep').textContent='Your friend wants a rematch.');
@@ -285,7 +290,11 @@ function onMsg(d){
   }
   if(d.t!=='sync')return;
   o.seat=d.seat;o.peer=d.peer;
-  if(!d.started)return net();
+  if(!d.started){
+    // No cfg means this page came in through the link or code, yet we hold the only seat: it is our own invite
+    if(!o.cfg){$('wt').textContent='Waiting for your friend';$('wp').textContent='You made this match, so opening the link yourself will not start it. Your friend has to open it on their own phone, or type this code.';$('share').hidden=false}
+    return net();
+  }
   // The room is always right. Resend only a move it never saw; if it refused one, or someone left, take its table
   const agree=o.m===d.m&&!d.rejected&&(d.quit===null||!!over);
   if(agree&&d.quit===null&&o.out&&d.n===o.out.n-1){o.sent=Date.now();post(o.out);return net()}   // our last move never arrived
@@ -330,7 +339,9 @@ function goOnline(code,cfg){
     else if(o.ws.readyState===1&&++beats%4===0)o.ws.send('ping');
   },1000);
   const link=`${location.origin}/?m=${code}`;
-  $('link').value=link;$('wa').href='https://wa.me/?text='+encodeURIComponent(`Counter football. Your move: ${link}`);
+  $('link').value=link;$('code').textContent=code;
+  $('wa').href='https://wa.me/?text='+encodeURIComponent(`Counter football. Your move: ${link}\nOr type this code in the game: ${code.toUpperCase()}`);
+  if(!cfg){$('wt').textContent='Joining the match…';$('wp').textContent='It starts as soon as you are in.';$('share').hidden=true}
   $('setup').hidden=true;$('wait').hidden=false;
   connect();
 }
@@ -506,8 +517,16 @@ $('form').onsubmit=e=>{
   cfg={goals:+d.get('goals'),mins:+d.get('mins'),n:+d.get('n')};
   try{localStorage.cfoot=JSON.stringify(cfg)}catch{}
   if(!net)return newMatch();
-  const abc='abcdefghjkmnpqrstuvwxyz23456789',code=[...crypto.getRandomValues(new Uint8Array(10))].map(b=>abc[b%31]).join('');
+  const abc='abcdefghjkmnpqrstuvwxyz23456789',code=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>abc[b%31]).join('');
   history.replaceState(null,'','?m='+code);goOnline(code,{goals:cfg.goals,n:cfg.n}); // no clock online: a bad network should not eat your time
+};
+const CODE=/^([a-z0-9]{6}|[a-z0-9]{10})$/; // links made before the short codes have 10
+const join=code=>{history.replaceState(null,'','?m='+code);goOnline(code)};
+$('join').onsubmit=e=>{
+  e.preventDefault();wake();
+  const v=$('jcode').value.toLowerCase(),code=v.match(/[?&]m=([a-z0-9]+)/)?.[1]??v.replace(/[^a-z0-9]/g,''); // a pasted link works too
+  if(!CODE.test(code))return void($('jerr').textContent='That is not a match code. It has 6 letters and numbers.');
+  $('jerr').textContent='';join(code);
 };
 $('again').onclick=()=>{if(!online)return newMatch();if(online.live){post({t:'again'});askedAgain()}};
 $('cancel').onclick=()=>location.assign(location.pathname);
@@ -536,8 +555,8 @@ function boot(d){
 const invite=new URLSearchParams(location.search).get('m');
 if(/^http/.test(location.protocol))fetch('/api/ok').then(r=>r.ok?r.text():'').then(t=>{
   if(t!=='ok')return;
-  $('online').hidden=false;$('here').textContent='Play on this screen';
-  if(/^[a-z0-9]{10}$/.test(invite||'')&&!online&&phase==='setup'){$('wp').textContent='The match starts when you are both here.';goOnline(invite)}
+  $('online').hidden=$('joinrow').hidden=false;$('here').textContent='Play on this screen';
+  if(CODE.test(invite||'')&&!online&&phase==='setup')goOnline(invite);
 }).catch(()=>{});
 // For tests and tinkering in the console
 window.game={get s(){return{phase,turn,score,left,caps,ball,cand,spot,view,frames,posts,online,over,msg:$('msg').textContent}},flick,throwTo:i=>throwTo(cand[i]),advance,at};

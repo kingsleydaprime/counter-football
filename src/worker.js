@@ -5,7 +5,7 @@ export default {
   fetch(req, env) {
     const { pathname } = new URL(req.url);
     if (pathname === '/api/ok') return new Response('ok');
-    const code = pathname.match(/^\/ws\/([a-z0-9]{10})$/)?.[1];
+    const code = pathname.match(/^\/ws\/([a-z0-9]{6}|[a-z0-9]{10})$/)?.[1]; // 10 is the old length, for links already sent
     if (!code) return new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
