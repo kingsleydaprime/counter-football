@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Counter football</title>
+<meta name="claude:search" content="A two-player, turn-based tabletop football game played with bottle covers, paper goalposts and a crumpled paper ball. Pull back on a counter and release to flick it into the ball, one flick per turn, on one shared screen or, where the site supports it, online through a link. Red and yellow crown caps on a painted teal table. Also known as bottle cap football or flick football.">
+<meta property="og:title" content="Counter football"><meta property="og:description" content="Bottle covers, paper posts, paper ball. Your move.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600&display=swap" media="print" onload="this.media='all'"><!-- loads in the background, so slow fonts never hold up the game -->
+<style>
+:root{color-scheme:dark;--floor:#5b2316;--deep:#3a140c;--cream:#fff1d6;--red:#e3262e;--yellow:#ffc928}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--floor);color:var(--cream);font:16px/1.45 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,b,button{font-family:"Lilita One",Rubik,sans-serif;font-weight:400}
+button{font-size:17px;min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--deep);color:var(--cream);cursor:pointer}
+:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+header,footer{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 16px;background:var(--deep)}
+header b{font-size:32px;line-height:1;min-width:52px;text-align:center;padding:6px 10px;border-radius:10px;color:#2b0d07}
+#s0{background:var(--red);color:#fff}#s1{background:var(--yellow)}
+#net{display:block;font-size:13px}#net:empty{display:none}
+#link{width:100%;font:16px Rubik,sans-serif;padding:11px;border:2px solid #36130b;border-radius:10px;background:#fff;color:#36130b;margin-bottom:8px}
+a.alt{display:grid;place-items:center;min-height:44px;border-radius:10px;text-decoration:none;font:17px "Lilita One",Rubik,sans-serif}
+[hidden]{display:none!important}
+#clock{min-width:70px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
+#stage{flex:1;position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;user-select:none;-webkit-user-select:none}
+footer{justify-content:space-between;min-height:60px}
+#msg{margin:0;flex:1;font-size:16px}
+#mum,#sound{flex:none;background:var(--floor);font-size:15px}
+.over{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#2b0d0799;overflow:auto}
+.over[hidden]{display:none}
+.card{width:min(440px,100%);background:var(--cream);color:#36130b;border-radius:18px;padding:22px;box-shadow:0 10px 0 #2b0d0788}
+h1,h2{font-size:40px;line-height:1.05;margin:0 0 8px}
+.card p{margin:0 0 14px}
+fieldset{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+legend{font-weight:600;padding:0 0 4px}
+fieldset label{flex:1;position:relative}
+fieldset input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+fieldset span{display:grid;place-items:center;min-height:44px;border-radius:10px;background:#efd9b0;font-weight:600}
+fieldset input:checked+span{background:#146c6a;color:#fff}
+fieldset input:focus-visible+span{outline:3px solid #36130b;outline-offset:2px}
+.go{width:100%;background:var(--red);color:#fff;font-size:22px;min-height:54px;margin-top:4px}
+.alt{width:100%;margin-top:8px;background:#efd9b0;color:#36130b}
+#joke{color:#a3161d;font-weight:600;margin:0 0 8px}#joke:empty{display:none}
+</style></head><body>
+<header><b id="s0" aria-label="Red score">0</b><div style="text-align:center"><span id="clock">First to 3</span><span id="net" role="status"></span></div><b id="s1" aria-label="Yellow score">0</b></header>
+<div id="stage">
+<canvas id="c" tabindex="0" aria-label="Game table. Left and right arrows aim, up and down set power, N picks the next counter, Enter flicks."></canvas>
+<div class="over" id="setup"><form class="card" id="form">
+<h1>Counter football</h1>
+<p>Two players, one screen. Pull a counter back and let go to flick it into the paper ball. One flick each.</p>
+<fieldset id="fgoals"><legend>Goals to win</legend></fieldset>
+<fieldset id="fmins"><legend>Time</legend></fieldset>
+<fieldset id="fn"><legend>Counters each, plus a keeper</legend></fieldset>
+<fieldset id="fsurf"><legend>Playing on</legend></fieldset>
+<p id="joke" role="status"></p>
+<button class="go" id="here">Play</button><button class="alt" id="online" value="online" hidden>Play online with a friend</button></form></div>
+<div class="over" id="wait" hidden><div class="card"><h2 id="wt">Send this link</h2><p id="wp" role="status">The match starts when your friend opens it.</p>
+<div id="share"><input id="link" readonly aria-label="Match link"><button class="go" id="copy">Copy link</button><a class="alt" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a></div>
+<button class="alt" id="cancel">Back to setup</button></div></div>
+<div class="over" id="end" hidden><div class="card"><h2 id="et"></h2><p id="ep"></p>
+<button class="go" id="again">Rematch</button><button class="alt" id="change">Change setup</button></div></div>
+<div class="over" id="quit" hidden><div class="card"><h2>Mum is calling?</h2><p id="qp"></p>
+<button class="go" id="leave">I have to go</button><button class="alt" id="stay">Five more minutes</button></div></div>
+</div>
+<footer><p id="msg" role="status">Set up the match to begin.</p><button id="sound" aria-pressed="true">Sound on</button><button id="mum">Mum is calling</button></footer>
+<script>
+{
+// ---------- Tuning: change these to change how the game feels ----------
+const W=600,H=920,LINE=62,GOAL=176;            // table size, goal line inset, goal width
+const CAP=24,BALL=13,POST=6;                   // radii
+const MAXV=1000,PULL=120;                      // flick speed at full pull, pull distance
+const CAP_FRICTION=520,BALL_FRICTION=300,BALL_DRAG=.8,BOUNCE=.6;
+const MARGIN=36,NAMES=['Red','Yellow'];
+// ------------------------------------------------------------------------
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cfg={goals:3,mins:0,n:5},sound=true;
+try{cfg={...cfg,...JSON.parse(localStorage.cfoot||'{}')}}catch{}
+let phase='setup',turn=0,score=[0,0],left=0,caps=[],ball,flicker=0,out=null,goal=null,spot=null,cand=[],fly=null,sel=null,aim=null,drag=null,simT=0;
+const posts=[LINE,H-LINE].flatMap(y=>[-1,1].map(s=>({x:W/2+s*GOAL/2,y,r:POST,im:0,vx:0,vy:0})));
+// The paper goals: how far each has been knocked from its place (0 = yellow's end, 1 = red's end)
+const frames=[LINE,H-LINE].map(y=>({y,dx:0,dy:0,a:0,vx:0,vy:0,va:0}));
+let hold=0;
+function placePosts(){frames.forEach((f,i)=>[-1,1].forEach((s,j)=>{const p=posts[i*2+j];p.x=W/2+f.dx+s*GOAL/2*Math.cos(f.a);p.y=f.y+f.dy+s*GOAL/2*Math.sin(f.a)}))}
+function knockGoal(f){ // the ball drags the paper goal with it, twisting it if it went in off-centre
+  const v=Math.hypot(ball.vx,ball.vy)||1,p=Math.min(200,Math.max(120,v*.4)),side=(ball.x-W/2)/(GOAL/2);
+  f.vx=ball.vx/v*p;f.vy=ball.vy/v*p;f.va=side*Math.sign(ball.vy||1)*p/170;
+  const b=Math.max(1,330/v);ball.vx*=b;ball.vy*=b; // always reaches the net
+}
+function slideGoal(f,dt){
+  const v=Math.hypot(f.vx,f.vy);if(!v)return;
+  const k=Math.max(0,v-700*dt)/v;f.vx*=k;f.vy*=k;f.va*=k;f.dx+=f.vx*dt;f.dy+=f.vy*dt;f.a+=f.va*dt;
+}
+const inBox=c=>c.x>150&&c.x<W-150&&(c.t?c.y<LINE+120:c.y>H-LINE-120);
+
+// Formations for red (bottom half); yellow is the mirror image
+const spots=[[.5,.575],[.27,.66],[.73,.66],[.36,.79],[.64,.79],[.12,.74],[.88,.74]];
+const order={3:[0,3,4],4:[0,1,2,3],5:[0,1,2,3,4],6:[0,1,2,3,4,5],7:[0,1,2,3,4,5,6]};
+function reset(){
+  caps=[];
+  for(const t of [0,1]){
+    const put=(x,y,k,n)=>caps.push({x:t?W-x:x,y:t?H-y:y,vx:0,vy:0,r:CAP,im:1/3,t,k,n,a:Math.random()*6,fall:0});
+    put(W/2,H-LINE-30,true,1);
+    order[cfg.n].forEach((i,j)=>put(spots[i][0]*W,spots[i][1]*H,false,j+2));
+  }
+  ball={x:W/2,y:H/2,vx:0,vy:0,r:BALL,im:1,a:0,veer:0,fall:0};
+  out=goal=spot=fly=sel=aim=drag=null;cand=[];hold=0;
+  for(const f of frames)f.vx=f.vy=f.va=0; // straightened in advance()
+}
+let dry=false,note='',over=null,rng=Math.random; // dry: working out a flick without showing it
+function say(t){note=t;if(!dry)$('msg').textContent=online?personal(t):t}
+const seeded=s=>()=>(s=s*48271%2147483647)/2147483647;
+const animating=()=>phase==='move'||phase==='fly';
+function straighten(){for(const f of frames)f.dx=f.dy=f.a=f.vx=f.vy=f.va=0;placePosts()}
+const grab=()=>structuredClone({phase,turn,score,caps,ball,cand:cand.map(c=>caps.indexOf(c)),spot,msg:note,over});
+function load(st){
+  st=structuredClone(st);({phase,turn,score,caps,ball,spot,over}=st);note=st.msg;cand=st.cand.map(i=>caps[i]);
+  out=fly=sel=aim=drag=null;hold=0;if(!over)goal=null;
+  for(const f of frames)f.vx=f.vy=f.va=0;
+}
+function show(){hud();say(note);$('end').hidden=true;if(over)showEnd()}
+function hud(){
+  if(dry)return;
+  $('s0').textContent=score[0];$('s1').textContent=score[1];
+  const s=Math.max(0,Math.ceil(left));
+  $('clock').textContent=cfg.mins&&phase!=='setup'?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:`First to ${cfg.goals}`;
+}
+function startTurn(t,note=''){turn=t;phase='aim';over=null;sel=aim=drag=null;say(`${note}${NAMES[t]} to flick.`)}
+function newMatch(){score=[0,0];left=cfg.mins*60;reset();$('setup').hidden=$('end').hidden=true;startTurn(Math.random()<.5?0:1,'Kick-off! ');hud()}
+function finish(title,why){phase='end';over=[title,why];say('Full time.');if(!dry)showEnd()}
+function showEnd(){[$('et').textContent,$('ep').textContent]=over;$('again').disabled=false;$('again').textContent='Rematch';$('quit').hidden=true;$('end').hidden=false;$('again').focus()}
+function timeUp(){
+  const [a,b]=score;
+  finish(a===b?'It’s a draw':`${NAMES[a>b?0:1]} wins`,`Time is up. Red ${a}, Yellow ${b}.`);
+}
+
+// ---------- Sound ----------
+let ac;
+function clink(f,v){
+  if(dry||!sound||!ac)return;
+  const o=ac.createOscillator(),q=ac.createGain(),t=ac.currentTime;
+  o.type='triangle';o.frequency.value=f*(.95+Math.random()*.1);
+  q.gain.setValueAtTime(Math.min(.25,v),t);q.gain.exponentialRampToValueAtTime(.001,t+.09);
+  o.connect(q).connect(ac.destination);o.start(t);o.stop(t+.1);
+}
+const wake=()=>{try{ac??=new AudioContext();ac.resume()}catch{}};
+
+// ---------- Physics ----------
+function hit(a,b){
+  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,over=a.r+b.r-d,im=a.im+b.im;
+  if(over<=0||!im)return;
+  const nx=dx/d,ny=dy/d;
+  a.x-=nx*over*a.im/im;a.y-=ny*over*a.im/im;b.x+=nx*over*b.im/im;b.y+=ny*over*b.im/im;
+  const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+  if(v>=0)return;
+  const j=-(1+BOUNCE)*v/im;
+  a.vx-=j*nx*a.im;a.vy-=j*ny*a.im;b.vx+=j*nx*b.im;b.vy+=j*ny*b.im;
+  if(a===ball||b===ball)ball.veer=(rng()-.5)*.5; // a crumpled ball never rolls quite straight
+  if(v<-25)clink(a===ball||b===ball?420:a.k===undefined||b.k===undefined?900:2300,-v/2500);
+}
+function move(o,fr,dt){
+  let v=Math.hypot(o.vx,o.vy);
+  if(!v)return;
+  const nv=Math.max(0,v-(fr+(o===ball?BALL_DRAG*v:0))*dt);
+  o.vx*=nv/v;o.vy*=nv/v;
+  if(o===ball){const c=Math.cos(o.veer*dt),s=Math.sin(o.veer*dt),x=o.vx;o.vx=x*c-o.vy*s;o.vy=x*s+o.vy*c}
+  o.x+=o.vx*dt;o.y+=o.vy*dt;o.a+=nv*dt/(o===ball?16:90);
+}
+const off=o=>o.x<0||o.x>W||o.y<0||o.y>H;
+function step(dt){
+  for(const c of caps){
+    move(c,CAP_FRICTION,dt);
+    if(c.fall)c.fall=Math.min(1,c.fall+dt*3);
+    else if(off(c)){c.fall=.01;c.home={x:c.x,y:c.y};clink(160,.2)}
+  }
+  move(ball,goal!==null?2500:BALL_FRICTION,dt);
+  if(ball.fall)ball.fall=Math.min(1,ball.fall+dt*3);
+  if(goal===null&&!out){
+    const end=ball.y<LINE?1:ball.y>H-LINE?0:-1;   // whose goal line was crossed
+    if(end>=0&&Math.abs(ball.x-W/2)<GOAL/2){goal=1-end;knockGoal(frames[end?0:1]);hold=.9;clink(260,.25)}
+    else if(end>=0||ball.x<0||ball.x>W)out={x:Math.min(W,Math.max(0,ball.x)),y:Math.min(H-LINE,Math.max(LINE,ball.y)),end};
+  }
+  if(goal!==null){for(const f of frames)slideGoal(f,dt);placePosts()}
+  if(out&&off(ball)&&!ball.fall)ball.fall=.01;
+  const live=caps.filter(c=>!c.fall),all=out||goal!==null?live:[...live,ball];
+  for(let i=0;i<all.length;i++){
+    for(let j=i+1;j<all.length;j++)hit(all[i],all[j]);
+    for(const p of posts)hit(all[i],p);
+  }
+}
+const resting=()=>[...caps,ball].every(o=>o.fall?o.fall>=1:Math.hypot(o.vx,o.vy)<3);
+const free=(x,y,r,me)=>x>=r&&x<=W-r&&y>=r&&y<=H-r&&[...caps,ball,...posts].every(o=>o===me||o.fall||Math.hypot(o.x-x,o.y-y)>o.r+r+2);
+function near(x,y,r,me){ // closest open place to a point
+  x=Math.min(W-r,Math.max(r,x));y=Math.min(H-r,Math.max(r,y));
+  for(let d=0;d<400;d+=6)for(let i=0;i<24;i++){const a=i*Math.PI/12,u=x+d*Math.cos(a),v=y+d*Math.sin(a);if(free(u,v,r,me))return{x:u,y:v}}
+  return{x,y};
+}
+function settle(){
+  for(const o of [...caps,ball])o.vx=o.vy=0;
+  if(goal!==null){
+    const s=goal;score[s]++;hud();
+    if(score[s]>=cfg.goals)return finish(`${NAMES[s]} wins`,`Red ${score[0]}, Yellow ${score[1]}.`);
+    if(cfg.mins&&left<=0)return timeUp();
+    reset();return startTurn(1-s,`Goal for ${NAMES[s]}! `);
+  }
+  for(const c of caps)if(c.fall){Object.assign(c,near(c.home.x,c.home.y,c.r,c));c.fall=0}
+  if(cfg.mins&&left<=0)return timeUp();
+  if(!out)return startTurn(1-flicker);
+  // Whoever flicked it out gives it away, even if it came off someone else
+  turn=1-flicker;phase='pick';
+  const name=out.end<0?'Throw-in':out.end===flicker?'Corner':'Goal kick';
+  spot=name==='Throw-in'?{x:out.x,y:out.y}:name==='Corner'?{x:out.x<W/2?0:W,y:out.y}:{x:W/2,y:out.y};
+  Object.assign(ball,spot);ball.fall=0;
+  cand=caps.filter(c=>c.t===turn&&!c.k).sort((a,b)=>Math.hypot(a.x-spot.x,a.y-spot.y)-Math.hypot(b.x-spot.x,b.y-spot.y)).slice(0,3);
+  out=null;say(`${name} to ${NAMES[turn]}. Tap a ringed counter to receive it.`);
+}
+function throwTo(c){ // the ball lands beside the counter, on the side facing the goal
+  const base=Math.atan2((c.t?H-LINE:LINE)-c.y,W/2-c.x),d=CAP+BALL+14;let to;
+  for(let i=0;i<24&&!to;i++){
+    const a=base+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12,x=c.x+d*Math.cos(a),y=c.y+d*Math.sin(a);
+    if(y>LINE+BALL&&y<H-LINE-BALL&&free(x,y,BALL,ball))to={x,y};
+  }
+  to??=near(c.x,Math.min(H-LINE-30,Math.max(LINE+30,c.y)),BALL,ball);
+  if(online){
+    if(!canAct())return;
+    const i=caps.indexOf(c),st=ahead(()=>{Object.assign(ball,to);cand=[];spot=null;startTurn(turn)});
+    return sendMove({kind:'throw',c:i,to,st});
+  }
+  startFly(to);
+}
+function startFly(to){fly={from:{...spot},to,t:0};cand=[];spot=null;phase='fly'}
+function flick(c,a,p){
+  if(!online)return launch(c,a,p);
+  if(phase!=='aim'||!canAct())return;
+  const i=caps.indexOf(c),seed=1+Math.floor(Math.random()*2147483645);
+  const st=ahead(()=>{launch(caps[i],a,p,seed);while(phase==='move')tick()});
+  sendMove({kind:'flick',c:i,a,p,seed,st});
+}
+function launch(c,a,p,seed){
+  rng=seed?seeded(seed):Math.random;acc=0;straighten();
+  // A keeper is solid in his own box; flicked, or caught outside it, he is an ordinary counter
+  for(const k of caps)k.im=k.k&&k!==c&&inBox(k)?0:1/3;
+  c.vx=Math.cos(a)*p*MAXV;c.vy=Math.sin(a)*p*MAXV;
+  flicker=turn;phase='move';simT=0;sel=aim=drag=null;clink(1400,.12);say(`${NAMES[turn]} flicks…`);
+}
+
+// ---------- Online ----------
+// Whoever flicks works out the result at once and sends flick + result together.
+// Both screens replay the flick from the same seed, then load that result, so they always agree.
+let online=null;
+const canAct=()=>!online||(online.live&&!online.pend&&!online.out&&!online.queue.length&&turn===online.seat);
+function ahead(f){
+  const s=grab(),fs=frames.map(f=>({...f}));
+  dry=true;f();const st=grab();load(s);goal=null;frames.forEach((q,i)=>Object.assign(q,fs[i]));placePosts();dry=false;return st;
+}
+function personal(t){
+  const me=NAMES[online.seat],you=NAMES[1-online.seat];
+  return t.replace(`${me} to flick.`,'Your flick.').replace(`${you} to flick.`,`${you} is thinking…`)
+    .replace(new RegExp(`(to ${you}\\. )Tap.*`),'$1Your friend is choosing who gets it.');
+}
+function net(){
+  if(!online)return $('net').textContent='';
+  $('net').textContent=!online.live?'You are offline, reconnecting…':online.m===undefined?'':`You are ${NAMES[online.seat]}${online.peer?'':'. Friend is offline'}`;
+}
+const post=m=>{if(online.ws?.readyState===1)online.ws.send(JSON.stringify(m))};
+function sendMove(m){Object.assign(m,{t:'move',m:online.m,n:++online.n});online.out=m;online.sent=Date.now();post(m);play(m)}
+function play(m){online.pend=m.st;m.kind==='flick'?launch(caps[m.c],m.a,m.p,m.seed):startFly(m.to)}
+function replayed(){const st=online.pend;online.pend=null;load(st);show();drain()}
+function drain(){
+  while(online?.queue.length&&!animating()&&!online.pend){
+    const m=online.queue.shift();
+    if(m.t==='quit')quitBy(m.seat);else play(m);
+  }
+}
+function quitBy(s){$('quit').hidden=true;finish(`${NAMES[1-s]} wins`,`${NAMES[s]}’s mum called. That is a forfeit.`)}
+function onMsg(d){
+  const o=online;
+  if(d.t==='gone'||d.t==='full')return deadEnd(d.t==='gone'?['This match is gone','The link is wrong, or nobody has played it for a week.']:['This match is full','Two people are already playing. If one of them is you, open the link in the browser you started in.']);
+  if(d.t==='peer'){o.peer=d.on;return net()}
+  if(d.t==='ok'){if(o.out?.n===d.n)o.out=null;return}
+  if(d.t==='again')return void($('ep').textContent='Your friend wants a rematch.');
+  if(d.t==='move'||d.t==='quit'){
+    if(d.n!==o.n+1)return post({t:'sync'});
+    o.n=d.n;o.queue.push(d);return drain();
+  }
+  if(d.t!=='sync')return;
+  o.seat=d.seat;o.peer=d.peer;
+  if(!d.started)return net();
+  // The room is always right. Resend only a move it never saw; if it refused one, or someone left, take its table
+  const agree=o.m===d.m&&!d.rejected&&(d.quit===null||!!over);
+  if(agree&&d.quit===null&&o.out&&d.n===o.out.n-1){o.sent=Date.now();post(o.out);return net()}   // our last move never arrived
+  if(agree&&d.n===o.n){o.out=null;return net()}
+  Object.assign(o,{m:d.m,n:d.n,out:null,pend:null,queue:[]});
+  cfg={...d.cfg};score=[0,0];reset();
+  for(const i of ['setup','wait','end','quit'])$(i).hidden=true;
+  size();
+  if(d.st){load(d.st);show()}else{startTurn(d.first,'Kick-off! ');hud()}
+  if(d.quit!==null)quitBy(d.quit);
+  if(d.again.length&&phase==='end')d.again.includes(o.seat)?askedAgain():$('ep').textContent='Your friend wants a rematch.';
+  net();
+}
+const askedAgain=()=>{$('again').disabled=true;$('again').textContent='Waiting for your friend…'};
+function deadEnd([t,p]){
+  const o=online;online=null;clearInterval(o.beat);clearTimeout(o.retry);o.ws.onclose=null;o.ws.close();
+  $('wt').textContent=t;$('wp').textContent=p;$('share').hidden=true;$('setup').hidden=true;$('wait').hidden=false;net();
+}
+function connect(){
+  const o=online;if(!o)return;
+  clearTimeout(o.retry);if(o.ws){o.ws.onclose=o.ws.onmessage=null;o.ws.close()}
+  const ws=o.ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/${o.code}`);
+  o.heard=o.sent=Date.now();o.live=false;net();
+  ws.onopen=()=>{o.live=true;o.tries=0;o.heard=Date.now();post({t:'join',token:o.token,cfg:o.cfg});net()};
+  ws.onmessage=e=>{o.heard=Date.now();if(e.data!=='pong')onMsg(JSON.parse(e.data))};
+  ws.onclose=e=>{
+    o.live=false;net();
+    if(e.code===4001)return deadEnd(['Opened somewhere else','This match is now open in another tab.']);
+    o.retry=setTimeout(connect,Math.min(8000,500*2**(o.tries=(o.tries||0)+1)));
+  };
+}
+function goOnline(code,cfg){
+  let token;const key='cfoot-'+code,mk=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  try{token=localStorage[key]??=mk()}catch{token=mk()}
+  online={code,cfg,token,live:false,peer:false,queue:[],pend:null,out:null,n:0};
+  // Mobile networks often die without closing the connection, so check often:
+  // a flick nobody confirmed in 4 seconds, or 12 seconds of silence, means reconnect
+  let beats=0;
+  online.beat=setInterval(()=>{
+    const o=online,now=Date.now();if(!o||o.ws.readyState>1)return;
+    if(now-o.heard>12000||o.live&&o.out&&now-o.sent>4000)connect();
+    else if(o.ws.readyState===1&&++beats%4===0)o.ws.send('ping');
+  },1000);
+  const link=`${location.origin}/?m=${code}`;
+  $('link').value=link;$('wa').href='https://wa.me/?text='+encodeURIComponent(`Counter football. Your move: ${link}`);
+  $('setup').hidden=true;$('wait').hidden=false;
+  connect();
+}
+const wakeUp=()=>{if(online&&!document.hidden&&(online.ws.readyState>1||Date.now()-online.heard>12000))connect()};
+document.addEventListener('visibilitychange',wakeUp);addEventListener('online',wakeUp);
+
+// ---------- Input ----------
+let view={s:1,ox:0,oy:0,rot:false};
+function at(e){
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left-view.ox)/view.s,y=(e.clientY-r.top-view.oy)/view.s;
+  return view.rot?{x:y,y:H-x}:view.flip?{x:W-x,y:H-y}:{x,y};
+}
+const pickCap=(p,list)=>{const r=Math.max(40,26/view.s);return list.map(c=>[Math.hypot(c.x-p.x,c.y-p.y),c]).filter(q=>q[0]<r).sort((a,b)=>a[0]-b[0])[0]?.[1]};
+const mine=()=>caps.filter(c=>c.t===turn).sort((a,b)=>a.k-b.k);
+cv.onpointerdown=e=>{
+  if(drag||!canAct())return;
+  wake();const p=at(e);
+  if(phase==='pick'){const c=pickCap(p,cand);if(c)throwTo(c);return}
+  if(phase!=='aim')return;
+  const c=pickCap(p,mine());
+  if(c)sel=c;
+  if(!sel)return;
+  drag={id:e.pointerId,p};aim=null;
+  try{cv.setPointerCapture(e.pointerId)}catch{}
+};
+cv.onpointermove=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const p=at(e),dx=drag.p.x-p.x,dy=drag.p.y-p.y,d=Math.hypot(dx,dy);
+  aim=d<10?null:{a:Math.atan2(dy,dx),p:Math.min(1,d/PULL)};
+};
+cv.onpointerup=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  drag=null;
+  if(aim&&phase==='aim')flick(sel,aim.a,aim.p);
+  else if(sel)say('Pull back from the counter, or anywhere on the table, then let go.');
+};
+cv.onpointercancel=()=>{drag=aim=null};
+cv.onkeydown=e=>{
+  const k=e.key,list=phase==='pick'?cand:phase==='aim'?mine():[];
+  if(!list.length||drag||!canAct()||!/^(Arrow|Enter$|[nN]$)/.test(k))return;
+  e.preventDefault();wake();
+  if(!list.includes(sel)||/n/i.test(k)&&k.length===1){sel=list[(list.indexOf(sel)+1)%list.length];aim=null}
+  if(phase==='pick'){if(k==='Enter')throwTo(sel);return}
+  aim??={a:Math.atan2(ball.y-sel.y,ball.x-sel.x),p:.5};
+  if(k==='ArrowLeft')aim.a-=.035;
+  if(k==='ArrowRight')aim.a+=.035;
+  if(k==='ArrowUp')aim.p=Math.min(1,aim.p+.05);
+  if(k==='ArrowDown')aim.p=Math.max(.1,aim.p-.05);
+  if(k==='Enter')flick(sel,aim.a,aim.p);
+};
+
+// ---------- Drawing ----------
+let table;
+function size(){
+  const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(3,devicePixelRatio||1);
+  if(!w||!h)return;
+  cv.width=w*d;cv.height=h*d;
+  const rot=w>h,tw=rot?H:W,th=rot?W:H,s=Math.min(w/(tw+2*MARGIN),h/(th+2*MARGIN));
+  view={s,d,rot,flip:!rot&&online?.seat===1,ox:(w-tw*s)/2,oy:(h-th*s)/2};
+  table=document.createElement('canvas');table.width=cv.width;table.height=cv.height;
+  drawTable(table.getContext('2d'));
+}
+function world(c){
+  const{s,d,rot,ox,oy}=view;c.setTransform(d*s,0,0,d*s,d*ox,d*oy);
+  if(rot){c.translate(H,0);c.rotate(Math.PI/2)}
+  else if(view.flip&&c===g){c.translate(W,H);c.rotate(Math.PI)} // online yellow also plays from the bottom
+}
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function drawTable(c){
+  seed=7;world(c);
+  for(let i=0;i<500;i++){c.fillStyle=i%2?'#6d2d1c':'#4d1c11';c.beginPath();c.arc(rnd()*3000-1200,rnd()*3000-1000,1+rnd()*4,0,7);c.fill()} // red earth
+  c.fillStyle='#2b0d07';c.beginPath();c.roundRect(10,16,W+8,H+8,12);c.fill();
+  c.fillStyle='#0d4645';c.beginPath();c.roundRect(-8,-8,W+16,H+16,10);c.fill();
+  c.save();c.beginPath();c.roundRect(0,0,W,H,6);c.clip();
+  for(let i=0;i<5;i++){ // painted planks
+    c.fillStyle=['#1c8582','#1a7f7c','#1f8986','#1b827f','#1d8784'][i];c.fillRect(i*120,0,120,H);
+    c.strokeStyle='#ffffff10';c.lineWidth=2;
+    for(let j=0;j<7;j++){const x=i*120+10+rnd()*100;c.beginPath();c.moveTo(x,0);c.bezierCurveTo(x+rnd()*20-10,H/3,x+rnd()*20-10,H*2/3,x,H);c.stroke()}
+    c.fillStyle='#0d4645';c.fillRect(i*120-1.5,0,3,H);
+  }
+  for(let i=0;i<26;i++){c.fillStyle=i%3?'#a8713f':'#c48b55';c.beginPath();c.ellipse(rnd()*W,rnd()*H,2+rnd()*4,5+rnd()*16,rnd()*.3,0,7);c.fill()} // chipped paint
+  c.restore();
+  c.strokeStyle='#fff1d6bb';c.lineWidth=4;c.lineCap='round';c.setLineDash([26,3,11,2]); // chalk
+  c.beginPath();c.moveTo(4,H/2);c.lineTo(W-4,H/2);c.moveTo(W/2+80,H/2);c.arc(W/2,H/2,80,0,7);
+  for(const y of [LINE,H-LINE]){c.moveTo(4,y);c.lineTo(W-4,y);const k=y<H/2?1:-1;c.moveTo(150,y);c.lineTo(150,y+k*120);c.lineTo(W-150,y+k*120);c.lineTo(W-150,y)}
+  c.stroke();c.setLineDash([]);
+}
+function goalFrame(top){ // folded exercise-book paper
+  const f=frames[top?0:1];g.save();g.translate(W/2+f.dx,f.y+f.dy);g.rotate(f.a);g.translate(-W/2,-f.y);
+  const y=f.y,k=top?-1:1,l=W/2-GOAL/2,r=W/2+GOAL/2,b=y+k*44;
+  g.fillStyle='#00000030';g.beginPath();g.moveTo(l+7,y+9);g.lineTo(r+7,y+9);g.lineTo(r-9,b+9);g.lineTo(l+23,b+9);g.fill();
+  g.fillStyle='#fffdf3aa';g.beginPath();g.moveTo(l,y);g.lineTo(r,y);g.lineTo(r-16,b);g.lineTo(l+16,b);g.fill();
+  g.strokeStyle='#5b8fd077';g.lineWidth=1.5;g.beginPath();
+  for(let i=1;i<5;i++){g.moveTo(l+i*3.5,y+k*i*9);g.lineTo(r-i*3.5,y+k*i*9)}g.stroke();
+  g.strokeStyle='#fffdf3';g.lineWidth=9;g.lineJoin='round';g.beginPath();g.moveTo(l,y);g.lineTo(l+16,b);g.lineTo(r-16,b);g.lineTo(r,y);g.stroke();
+  for(const x of [l,r]){g.fillStyle='#fffdf3';g.strokeStyle='#a89d83';g.lineWidth=1.5;g.beginPath();g.arc(x,y,POST+1,0,7);g.fill();g.stroke();g.beginPath();g.arc(x,y,3,0,5);g.stroke()}
+  g.restore();
+}
+const ringed=c=>phase==='pick'?cand.includes(c):phase==='aim'&&c.t===turn&&(!online||turn===online.seat);
+function drawCap(c,now){
+  const s=1-.7*c.fall;g.save();g.translate(c.x,c.y);if(view.flip)g.rotate(Math.PI);g.globalAlpha=1-c.fall;
+  if(ringed(c)){g.strokeStyle=c===sel?'#fff':'#ffffff99';g.lineWidth=c===sel?5:3;g.beginPath();g.arc(0,0,CAP+7+(still?0:Math.sin(now/260)*1.5),0,7);g.stroke()}
+  g.scale(s,s);
+  const crown=(r1,r2)=>{g.beginPath();for(let i=0;i<=84;i++){const a=c.a+i*Math.PI/42,r=(r1+r2)/2+(r2-r1)/2*Math.cos(a*21-c.a*21);g.lineTo(r*Math.cos(a),r*Math.sin(a))}g.closePath()};
+  g.save();if(view.rot)g.translate(5,-4);else g.translate(4,6);g.fillStyle='#00000055';crown(CAP-1,CAP+2);g.fill();g.restore();
+  if(view.rot)g.rotate(-Math.PI/2);
+  const col=c.t?['#ffe27a','#ffc31c','#b97b00','#4a2a00']:['#ff6a62','#dc1f28','#8c0c14','#fff'];
+  g.fillStyle=col[2];crown(CAP-2.5,CAP+1.5);g.fill();
+  const m=g.createLinearGradient(-16,-18,16,18);m.addColorStop(0,col[0]);m.addColorStop(.55,col[1]);
+  m.addColorStop(1,col[1]);g.fillStyle=m;g.beginPath();g.arc(0,0,CAP-4.5,0,7);g.fill();
+  g.strokeStyle='#ffffff99';g.lineWidth=2.5;g.beginPath();g.arc(0,0,CAP-7,3.5,4.9);g.stroke();
+  g.fillStyle=col[3];g.textAlign='center';g.textBaseline='middle';g.font=`${c.k?15:20}px "Lilita One",sans-serif`;g.fillText(c.k?'GK':c.n,0,1);
+  g.restore();
+}
+function drawBall(){
+  const q=view.flip?-1:1,f=fly&&!still?Math.sin(fly.t*Math.PI):0,s=(1+f*.7)*(1-.7*ball.fall);
+  g.save();g.globalAlpha=1-ball.fall;g.fillStyle='#00000055';g.beginPath();g.arc(ball.x+q*(4+f*18),ball.y+q*(5+f*18),BALL,0,7);g.fill();
+  g.translate(ball.x,ball.y);g.scale(s,s);g.rotate(ball.a);
+  const R=[13,11.5,13.5,12,13,11.5,13,12.5,11.5],P=R.map((r,i)=>[r*Math.cos(i*.698),r*Math.sin(i*.698)]);
+  g.fillStyle='#fffdf3';g.beginPath();P.forEach(p=>g.lineTo(...p));g.closePath();g.fill();
+  g.fillStyle='#d9cfb4';g.beginPath();g.moveTo(...P[0]);g.lineTo(2,3);g.lineTo(...P[3]);g.lineTo(...P[2]);g.lineTo(...P[1]);g.fill();
+  g.strokeStyle='#5b8fd0';g.lineWidth=1.2;g.beginPath();g.moveTo(-9,-4);g.lineTo(1,-7);g.moveTo(-9,2);g.lineTo(0,-2);g.stroke();
+  g.strokeStyle='#978b6c';g.lineWidth=1;g.beginPath();g.moveTo(...P[5]);g.lineTo(2,3);g.lineTo(...P[8]);g.stroke();
+  g.restore();
+}
+function drawAim(){
+  if(!sel||!aim)return;
+  const c=Math.cos(aim.a),s=Math.sin(aim.a),n=60+aim.p*170;
+  g.lineCap='round';g.strokeStyle='#0006';g.lineWidth=12;g.beginPath();g.moveTo(sel.x-c*CAP,sel.y-s*CAP);g.lineTo(sel.x-c*(CAP+aim.p*60),sel.y-s*(CAP+aim.p*60));g.stroke();
+  g.strokeStyle=aim.p>.85?'#ff5a4d':'#fff1d6';g.lineWidth=7;g.stroke();
+  g.fillStyle='#fff';for(let d=CAP+16;d<n;d+=17){g.beginPath();g.arc(sel.x+c*d,sel.y+s*d,4.5-2.5*d/n,0,7);g.fill()}
+}
+function draw(now){
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);if(table)g.drawImage(table,0,0);
+  world(g);goalFrame(true);goalFrame(false);
+  drawAim();for(const c of caps)drawCap(c,now);drawBall();
+}
+
+// ---------- Loop ----------
+let last=0,acc=0;
+const TICK=1/240;
+function tick(){ // same count of steps on every screen, whatever its frame rate
+  step(TICK);simT+=TICK;if(goal!==null)hold-=TICK; // a moment to enjoy the goal
+  if((resting()&&simT>.25||simT>9)&&hold<=0){acc=0;online&&!dry?replayed():settle()}
+}
+function advance(dt){
+  if(goal===null&&frames.some(f=>f.dx||f.dy||f.a)){ // somebody straightens the posts
+    for(const f of frames)for(const k of ['dx','dy','a']){f[k]*=still?0:Math.exp(-9*dt);if(Math.abs(f[k])<(k==='a'?.002:.3))f[k]=0}
+    placePosts();
+  }
+  if(cfg.mins&&left>0&&'aim pick move fly'.includes(phase)&&$('quit').hidden){
+    left-=dt;hud();if(left<=0&&(phase==='aim'||phase==='pick'))timeUp();
+  }
+  if(phase==='fly'){
+    fly.t=Math.min(1,fly.t+dt/.55);const{from:f,to,t}=fly;ball.x=f.x+(to.x-f.x)*t;ball.y=f.y+(to.y-f.y)*t;ball.a+=dt*5;
+    if(t>=1){fly=null;if(online)replayed();else if(cfg.mins&&left<=0)timeUp();else startTurn(turn)}
+  }
+  if(phase==='move'){
+    acc+=dt;while(acc>=TICK&&phase==='move'){acc-=TICK;tick()}
+  }
+}
+function loop(now){advance(Math.min(.05,(now-last)/1000));last=now;draw(now);requestAnimationFrame(loop)}
+
+// ---------- Setup and dialogs ----------
+const opts=(id,key,list)=>$(id).insertAdjacentHTML('beforeend',list.map(([v,t])=>`<label><input type="radio" id="${key}-${v}" name="${key}" value="${v}" ${String(cfg[key]??'table')===String(v)?'checked':''}><span>${t}</span></label>`).join(''));
+opts('fgoals','goals',[[1,'1'],[3,'3'],[5,'5']]);
+opts('fmins','mins',[[0,'No limit'],[5,'5 min'],[10,'10 min']]);
+opts('fn','n',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']]);
+opts('fsurf','surf',[['table','Table'],['grass','Grass']]);
+$('surf-grass').onchange=()=>{$('surf-table').checked=true;$('joke').textContent='Never on grass.'};
+$('form').onsubmit=e=>{
+  e.preventDefault();wake();const net=e.submitter?.id==='online',d=new FormData(e.target);
+  cfg={goals:+d.get('goals'),mins:+d.get('mins'),n:+d.get('n')};
+  try{localStorage.cfoot=JSON.stringify(cfg)}catch{}
+  if(!net)return newMatch();
+  const abc='abcdefghjkmnpqrstuvwxyz23456789',code=[...crypto.getRandomValues(new Uint8Array(10))].map(b=>abc[b%31]).join('');
+  history.replaceState(null,'','?m='+code);goOnline(code,{goals:cfg.goals,n:cfg.n}); // no clock online: a bad network should not eat your time
+};
+$('again').onclick=()=>{if(!online)return newMatch();if(online.live){post({t:'again'});askedAgain()}};
+$('cancel').onclick=()=>location.assign(location.pathname);
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='Copied'}catch{$('link').select();$('copy').textContent='Copy it from the box'}
+};
+$('change').onclick=()=>{if(online)return location.assign(location.pathname);$('end').hidden=true;$('setup').hidden=false;$('joke').textContent='';phase='setup'};
+let caller=0;
+$('mum').onclick=()=>{
+  if(!'aim pick move fly'.includes(phase))return;
+  caller=online?online.seat:turn;$('qp').textContent=`If ${NAMES[caller]} leaves now, ${NAMES[1-caller]} wins the match.`;$('quit').hidden=false;$('stay').focus();
+};
+$('stay').onclick=()=>$('quit').hidden=true;
+$('leave').onclick=()=>{if(online){$('quit').hidden=true;return post({t:'quit'})}quitBy(caller)};
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent=`Sound ${sound?'on':'off'}`;$('sound').setAttribute('aria-pressed',sound)};
+
+const ro=new ResizeObserver(size);ro.observe(cv);
+const hot=window.claude?.hot;
+// Keep a match alive across a page reload, from the last time everything was at rest
+hot?.snapshot(()=>phase==='aim'&&!online?{cfg,turn,score,left,caps,ball}:null);
+function boot(d){
+  if(d?.caps){cfg=d.cfg;reset();({turn,score,left,caps,ball}=d);$('setup').hidden=true;startTurn(turn)}else reset();
+  hud();requestAnimationFrame(t=>{last=t;loop(t)});
+}
+// Online needs the server in src/worker.js; without it the button stays hidden
+const invite=new URLSearchParams(location.search).get('m');
+if(/^http/.test(location.protocol))fetch('/api/ok').then(r=>r.ok?r.text():'').then(t=>{
+  if(t!=='ok')return;
+  $('online').hidden=false;$('here').textContent='Play on this screen';
+  if(/^[a-z0-9]{10}$/.test(invite||'')&&!online&&phase==='setup'){$('wp').textContent='The match starts when you are both here.';goOnline(invite)}
+}).catch(()=>{});
+// For tests and tinkering in the console
+window.game={get s(){return{phase,turn,score,left,caps,ball,cand,spot,view,frames,posts,online,over,msg:$('msg').textContent}},flick,throwTo:i=>throwTo(cand[i]),advance,at};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
